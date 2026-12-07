@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18">
+<title>EDITAI Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#111827;--line:#263247;--muted:#9aa8bd;--accent:#7c5cff;--cyan:#36d9e8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#1a2450 0,transparent 35%),var(--bg);color:#f5f7ff;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:20px 16px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#090d18ed;backdrop-filter:blur(12px);z-index:5}
+.brand{font-weight:900;letter-spacing:.08em;font-size:20px}.brand span{color:var(--cyan)}.sub{color:var(--muted);font-size:12px;margin-top:4px}
+main{max-width:1050px;margin:auto;padding:16px;display:grid;gap:14px}.panel{background:linear-gradient(145deg,#141d30,#0f1625);border:1px solid var(--line);border-radius:16px;padding:15px;box-shadow:0 12px 35px #0003}
+h2{font-size:15px;margin:0 0 12px}label{display:block;color:#bdc8d9;font-size:12px;margin:10px 0 6px}
+input,textarea,select,button{font:inherit}input[type=text],textarea,select{width:100%;background:#090f1d;color:white;border:1px solid #34425a;border-radius:10px;padding:11px}input[type=file]{width:100%;font-size:13px;color:var(--muted)}input[type=range]{width:100%;accent-color:var(--accent)}
+button{border:0;border-radius:10px;padding:11px 14px;font-weight:750;color:white;background:var(--accent);cursor:pointer}button.secondary{background:#26344d}button:disabled{opacity:.45;cursor:not-allowed}
+.preview{position:relative;background:#05070c;border-radius:12px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;object-fit:contain;display:block}.overlay{position:absolute;left:5%;right:5%;top:12%;text-align:center;font-size:clamp(18px,4vw,38px);font-weight:900;text-shadow:0 3px 10px #000,0 1px 3px #000;pointer-events:none;white-space:pre-wrap}
+.caption{position:absolute;left:5%;right:5%;bottom:9%;text-align:center;font-size:clamp(14px,2.6vw,23px);font-weight:750;color:white;text-shadow:0 2px 8px #000,0 1px 3px #000;pointer-events:none;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.hint{color:var(--muted);font-size:12px;line-height:1.5}.status{color:var(--cyan);font-size:12px;min-height:18px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:760px){.grid{grid-template-columns:1.2fr .8fr}}
+</style>
+</head>
+<body>
+<header><div class="brand">EDIT<span>AI</span> STUDIO</div><div class="sub">Your browser-based video editing workspace</div></header>
+<main>
+  <section class="panel">
+    <h2>01 / Import video</h2>
+    <input id="file" type="file" accept="video/*">
+    <p class="hint">Choose a video stored on your device. Your video stays in this browser session; it is not uploaded to a server.</p>
+  </section>
+  <div class="grid">
+    <section class="panel">
+      <h2>02 / Live preview</h2>
+      <div class="preview">
+        <video id="video" controls playsinline></video>
+        <div class="overlay" id="titlePreview"></div>
+        <div class="caption" id="captionPreview"></div>
+      </div>
+      <div class="status" id="status">Import a video to begin.</div>
+      <label>Trim start (seconds)</label><input id="start" type="number" min="0" step=".1" value="0">
+      <label>Trim end (seconds)</label><input id="end" type="number" min="0" step=".1" value="0">
+      <p class="hint">Set the trim points, then play the preview. Export records the selected section in real time, so keep this tab open until it finishes.</p>
+    </section>
+    <section class="panel">
+      <h2>03 / Text & captions</h2>
+      <label>Video title</label><input id="title" type="text" placeholder="Your main title">
+      <label>Caption / subtitle</label><textarea id="caption" rows="3" placeholder="Type your caption here..."></textarea>
+      <label>Text style</label>
+      <select id="style"><option value="clean">Clean & modern</option><option value="neon">Neon glow</option><option value="cinema">Cinematic</option></select>
+      <label>Title position</label><select id="position"><option value="top">Top</option><option value="middle">Middle</option></select>
+      <div class="row" style="margin-top:14px"><button class="secondary" id="clear">Clear text</button><button id="download" disabled>Export WebM</button></div>
+      <p class="hint">This is a manual editing prototype. It does not yet include AI-generated edits, automatic speech recognition, voice-over generation, or MP4 export.</p>
+    </section>
+  </div>
+  <section class="panel">
+    <h2>04 / Export settings</h2>
+    <div class="row"><div><label>Output size</label><select id="size"><option value="source">Match source size</option><option value="1920">1920 × 1080</option><option value="1280">1280 × 720</option></select></div><div><label>Frame rate</label><select id="fps"><option>30</option><option>24</option><option>60</option></select></div></div>
+    <p class="hint">WebM export is supported only on browsers that provide MediaRecorder. If export fails on your phone, try Chrome and use a shorter clip.</p>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id), video=$('video');
+let sourceUrl=null, exporting=false;
+function updateText(){
+ $('titlePreview').textContent=$('title').value;
+ $('captionPreview').textContent=$('caption').value;
+ $('titlePreview').style.top=$('position').value==='middle'?'42%':'12%';
+ const style=$('style').value;
+ $('titlePreview').style.color=style==='neon'?'#65f4ff':'#fff';
+ $('titlePreview').style.textShadow=style==='neon'?'0 0 8px #00d9ff,0 0 22px #00d9ff,0 3px 8px #000':style==='cinema'?'0 3px 12px #000':'0 3px 10px #000';
+ $('captionPreview').style.color=style==='neon'?'#b9fbff':'#fff';
+}
+['title','caption','style','position'].forEach(id=>$(id).addEventListener('input',updateText));
+$('file').addEventListener('change',e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(sourceUrl)URL.revokeObjectURL(sourceUrl);
+ sourceUrl=URL.createObjectURL(file);video.src=sourceUrl;
+ video.onloadedmetadata=()=>{$('start').value=0;$('end').value=video.duration.toFixed(1);$('download').disabled=false;$('status').textContent=`Loaded: ${file.name} · ${video.videoWidth}×${video.videoHeight} · ${video.duration.toFixed(1)} sec`;};
+});
+$('clear').onclick=()=>{$('title').value='';$('caption').value='';updateText();};
+$('download').onclick=async()=>{
+ if(!video.src||exporting)return;
+ if(!video.captureStream||!window.MediaRecorder){$('status').textContent='WebM recording is not supported by this browser.';return;}
+ const start=Math.max(0,Number($('start').value)||0);
+ const end=Math.min(video.duration,Number($('end').value)||video.duration);
+ if(end<=start){$('status').textContent='Set an end time greater than the start time.';return;}
+ exporting=true;$('download').disabled=true;$('status').textContent='Preparing export…';
+ const width=$('size').value==='source'?video.videoWidth:Number($('size').value);
+ const height=$('size').value==='source'?video.videoHeight:Math.round(width*9/16);
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');
+ const stream=canvas.captureStream(Number($('fps').value));
+ const media=video.captureStream();
+ media.getVideoTracks().forEach(t=>stream.addTrack(t));
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ let recorder;
+ try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});}catch(err){$('status').textContent='Could not start WebM export on this device.';exporting=false;$('download').disabled=false;return;}
+ const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+ recorder.onstop=()=>{
+  const blob=new Blob(chunks,{type:'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='EDITAI-export.webm';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  stream.getTracks().forEach(t=>t.stop());$('status').textContent='Export complete. Check your Downloads folder.';
+  exporting=false;$('download').disabled=false;
+ };
+ recorder.start(500);video.currentTime=start;
+ try{await video.play();}catch(e){recorder.stop();$('status').textContent='Tap play permission if prompted, then try export again.';return;}
+ $('status').textContent='Recording selected section… keep this page open.';
+ const check=()=>{if(video.currentTime>=end||video.ended){video.pause();if(recorder.state!=='inactive')recorder.stop();return;}requestAnimationFrame(check);};
+ requestAnimationFrame(check);
+};
+updateText();
+</script>
+</body></html>
